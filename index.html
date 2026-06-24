@@ -1,0 +1,320 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: transparent; }
+
+  #scene {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 520px;
+    padding: 2rem 1rem;
+    font-family: var(--font-sans);
+  }
+
+  #mailbox-wrap {
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    transition: transform 0.15s;
+    user-select: none;
+  }
+  #mailbox-wrap:active { transform: scale(0.96); }
+
+  .hint {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    margin-top: 1.2rem;
+    text-align: center;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }
+
+  /* ---- OVERLAY ---- */
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(30, 10, 50, 0.72);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+  #overlay.show { display: flex; }
+
+  /* ---- ENVELOPE ---- */
+  #envelope-wrap {
+    position: relative;
+    width: min(340px, 100%);
+    cursor: pointer;
+    perspective: 800px;
+  }
+
+  .env-body {
+    width: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 8px 40px rgba(80,40,120,0.5);
+    position: relative;
+    background: #f3eaff;
+    transition: transform 0.6s ease;
+  }
+
+  /* flap */
+  .env-flap {
+    width: 100%;
+    height: 0;
+    border-left: 170px solid transparent;
+    border-right: 170px solid transparent;
+    border-top: 90px solid #c8a8f0;
+    position: relative;
+    transform-origin: top center;
+    transition: transform 0.6s ease;
+    z-index: 2;
+  }
+  .env-flap.open {
+    transform: rotateX(180deg);
+  }
+
+  .env-bottom {
+    background: #f3eaff;
+    padding: 1.4rem 1.2rem 1.2rem;
+    position: relative;
+    min-height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .env-label {
+    font-size: 15px;
+    font-weight: 500;
+    color: #7c3aed;
+    text-align: center;
+    letter-spacing: 0.5px;
+  }
+
+  /* ---- CARTA ---- */
+  #letter {
+    display: none;
+    width: min(340px, 100%);
+    background: #fff;
+    border-radius: 10px;
+    padding: 1.5rem 1.4rem;
+    box-shadow: 0 10px 50px rgba(80,40,120,0.45);
+    animation: slideUp 0.5s ease;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  #letter.show { display: block; }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(40px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .letter-top {
+    text-align: center;
+    margin-bottom: 1rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid #e9d5ff;
+  }
+
+  .letter-title {
+    font-size: 22px;
+    font-weight: 500;
+    color: #6d28d9;
+    font-family: var(--font-serif, Georgia, serif);
+    margin-bottom: 0.2rem;
+  }
+
+  .letter-subtitle {
+    font-size: 12px;
+    color: #a78bfa;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .letter-body {
+    font-size: 14.5px;
+    line-height: 1.8;
+    color: #3b1f6e;
+    font-family: var(--font-serif, Georgia, serif);
+    white-space: pre-wrap;
+  }
+
+  .letter-footer {
+    margin-top: 1.2rem;
+    text-align: right;
+    font-size: 13px;
+    font-style: italic;
+    color: #7c3aed;
+    font-family: var(--font-serif, Georgia, serif);
+  }
+
+  .hearts {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 1rem;
+    font-size: 18px;
+  }
+
+  .close-btn {
+    display: block;
+    margin: 1rem auto 0;
+    background: #7c3aed;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 8px 24px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .close-btn:hover { background: #6d28d9; }
+
+  /* decorative stars */
+  .star {
+    position: fixed;
+    pointer-events: none;
+    animation: sparkle 1s ease forwards;
+    font-size: 16px;
+    z-index: 200;
+  }
+  @keyframes sparkle {
+    0%   { opacity: 1; transform: scale(1) translate(0,0); }
+    100% { opacity: 0; transform: scale(0.3) translate(var(--tx), var(--ty)); }
+  }
+</style>
+
+<h2 class="sr-only">Buzón interactivo con carta de perdón — toca el buzón para abrir la carta</h2>
+
+<div id="scene">
+  <div id="mailbox-wrap" onclick="openMailbox()" role="button" aria-label="Abrir buzón">
+    <svg width="160" height="220" viewBox="0 0 160 220" xmlns="http://www.w3.org/2000/svg">
+      <!-- POST -->
+      <rect x="72" y="170" width="16" height="50" rx="3" fill="#5b21b6"/>
+      <!-- BASE -->
+      <rect x="50" y="162" width="60" height="12" rx="4" fill="#4c1d95"/>
+      <!-- BODY -->
+      <rect x="20" y="80" width="120" height="90" rx="18" fill="#7c3aed"/>
+      <!-- DOME top -->
+      <ellipse cx="80" cy="80" rx="60" ry="30" fill="#6d28d9"/>
+      <!-- SLOT -->
+      <rect x="38" y="118" width="84" height="9" rx="4" fill="#4c1d95"/>
+      <!-- DOOR / FRONT -->
+      <rect x="30" y="100" width="60" height="65" rx="10" fill="#8b5cf6"/>
+      <!-- HANDLE -->
+      <circle cx="90" cy="135" r="7" fill="#c4b5fd"/>
+      <circle cx="90" cy="135" r="4" fill="#7c3aed"/>
+      <!-- SHINE -->
+      <ellipse cx="55" cy="92" rx="20" ry="8" fill="rgba(255,255,255,0.12)" transform="rotate(-15,55,92)"/>
+      <!-- LITTLE HEART -->
+      <path d="M78 60 C78 57 81 55 83 58 C85 55 88 57 88 60 C88 64 83 68 83 68 C83 68 78 64 78 60Z" fill="#e879f9"/>
+    </svg>
+  </div>
+  <p class="hint">✉️ Toca el buzón para abrir</p>
+</div>
+
+<!-- OVERLAY -->
+<div id="overlay" onclick="handleOverlayClick(event)">
+
+  <!-- envelope -->
+  <div id="envelope-wrap">
+    <div class="env-body" id="env-body">
+      <div class="env-flap" id="env-flap"></div>
+      <div class="env-bottom">
+        <span class="env-label">💜 Perdón 💜</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- letter (hidden until tap on envelope) -->
+  <div id="letter">
+    <div class="letter-top">
+      <div class="letter-title">Perdón</div>
+      <div class="letter-subtitle">con todo mi corazón</div>
+    </div>
+    <div class="letter-body">Perdón mi amor si soy un desastre...
+
+Te amo de una manera inexplicable. Tengo miedo — últimamente te he notado algo raro y mi mente me dice que es mi culpa. Me cuestiono, me convenzo de que quizás hice algo malo.
+
+Yo sufro de ansiedad. Ya no me quiero medicar — me mediqué por mucho tiempo, por eso cuesta que esa sensación se vaya.
+
+Sé que soy un desastre… y este desastre te ama.
+
+Si algo me duele, mejor me lo trago, porque no quiero que te sientas mal por mi culpa. Yo siempre estaré para ti. Solo quiero que seas tú, siempre. Haré lo posible para que cualquier problema se solucione.
+
+Encontré en ti el amor que jamás había recibido. Siempre fui excluida, y desde que te conocí supe que serías el amor de mi vida. Y por más difícil que sea… me quedo contigo. Jamás te soltaré la mano.
+
+Tú y yo contra el mundo. 🌍</div>
+    <div class="letter-footer">Att: Tu futura esposita 💍</div>
+    <div class="hearts">💜 🌸 💜 🌸 💜</div>
+    <button class="close-btn" onclick="closeAll()">Cerrar</button>
+  </div>
+
+</div>
+
+<script>
+  let envelopeOpened = false;
+
+  function openMailbox() {
+    spawnStars();
+    document.getElementById('overlay').classList.add('show');
+    document.getElementById('envelope-wrap').style.display = 'block';
+    document.getElementById('letter').classList.remove('show');
+    envelopeOpened = false;
+    document.getElementById('env-flap').classList.remove('open');
+  }
+
+  function handleOverlayClick(e) {
+    if (!envelopeOpened) {
+      const envEl = document.getElementById('envelope-wrap');
+      if (envEl.contains(e.target)) {
+        openEnvelope();
+        return;
+      }
+    }
+    if (e.target === document.getElementById('overlay')) {
+      closeAll();
+    }
+  }
+
+  function openEnvelope() {
+    envelopeOpened = true;
+    document.getElementById('env-flap').classList.add('open');
+    setTimeout(() => {
+      document.getElementById('envelope-wrap').style.display = 'none';
+      document.getElementById('letter').classList.add('show');
+    }, 700);
+  }
+
+  function closeAll() {
+    document.getElementById('overlay').classList.remove('show');
+    document.getElementById('letter').classList.remove('show');
+    envelopeOpened = false;
+  }
+
+  function spawnStars() {
+    const emojis = ['💜','✨','🌸','⭐','💫'];
+    for (let i = 0; i < 8; i++) {
+      const s = document.createElement('span');
+      s.className = 'star';
+      s.textContent = emojis[i % emojis.length];
+      const x = 40 + Math.random() * 60;
+      const tx = (Math.random() - 0.5) * 80 + 'px';
+      const ty = -(30 + Math.random() * 60) + 'px';
+      s.style.left = x + '%';
+      s.style.top = (30 + Math.random() * 40) + '%';
+      s.style.setProperty('--tx', tx);
+      s.style.setProperty('--ty', ty);
+      document.body.appendChild(s);
+      setTimeout(() => s.remove(), 1000);
+    }
+  }
+</script>
